@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SysScope — Windows Machine Inspector</title>
+<style>
+:root{
+  --bg:#f4f6fa; --card:#ffffff; --line:#e2e8f2; --line2:#edf1f7;
+  --ink:#0f1c2e; --mut:#5b6b82; --mut2:#8a99ae;
+  --blue:#2563eb; --teal:#0e9f8a; --amber:#d97706; --red:#dc2626; --green:#16a34a; --violet:#7c3aed;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:13px;line-height:1.42;padding-bottom:26px}
+a{color:var(--blue);text-decoration:none}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#c4cfdf;border-radius:99px}::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hbar{max-width:1440px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px}
+.logo svg{flex:none}
+.logo .t1{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.logo .t2{font-size:11px;color:var(--mut)}
+.hright{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hclock{text-align:right}
+.hclock .c1{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.hclock .c2{font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;border:1px solid}
+.badge .dot{width:7px;height:7px;border-radius:99px;background:currentColor}
+.badge.live{color:var(--green);border-color:#bbf7d0;background:#f0fdf4}
+.badge.live .dot{animation:pulse 1.6s infinite}
+.badge.snap{color:var(--amber);border-color:#fde68a;background:#fffbeb}
+.badge.conn{color:var(--red);border-color:#fecaca;background:#fef2f2}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.btn{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);font:600 12px inherit;padding:5px 11px;border-radius:8px;cursor:pointer}
+.btn:hover{border-color:#b8c7dd;background:#f8fafd}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:#1d4ed8}
+.btn:disabled{opacity:.45;cursor:default}
+nav.pills{max-width:1440px;margin:0 auto;padding:0 16px 8px;display:flex;gap:5px;flex-wrap:wrap}
+nav.pills a{font-size:11.5px;font-weight:600;color:var(--mut);padding:3px 10px;border-radius:99px;border:1px solid transparent}
+nav.pills a:hover{background:#eef2f9;color:var(--ink)}
+nav.pills a.active{background:var(--blue);color:#fff}
+
+.wrap{max-width:1440px;margin:0 auto;padding:12px 16px 0}
+.banner{display:none;align-items:center;gap:10px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:9px 14px;margin-bottom:12px;font-size:12.5px}
+.banner.show{display:flex}
+.banner code{background:#fef3c7;padding:1px 6px;border-radius:5px;font-size:11.5px}
+.banner .btn{margin-left:auto;flex:none}
+
+/* ---------- KPI strip ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;min-height:86px}
+.kpi .kl{font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--mut2);display:flex;justify-content:space-between;align-items:center}
+.kpi .kv2{font-size:21px;font-weight:700;line-height:1.15;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .kv2 small{font-size:12px;color:var(--mut);font-weight:600}
+.kpi .ks{font-size:11px;color:var(--mut);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi canvas{width:100%;height:26px;display:block;margin-top:4px}
+.kpi .bar{margin-top:8px}
+
+/* ---------- cards & grid ---------- */
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;scroll-margin-top:118px;min-width:0}
+.card h3{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--ink);display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.card h3 .cdot{width:8px;height:8px;border-radius:3px;background:var(--blue);flex:none}
+.card h3 .csub{margin-left:auto;font-size:11px;font-weight:600;color:var(--mut2);text-transform:none;letter-spacing:0;text-align:right}
+.card .note{font-size:11px;color:var(--mut)}
+.s7{grid-column:span 7}.s5{grid-column:span 5}.s12{grid-column:span 12}.s4{grid-column:span 4}.s8{grid-column:span 8}.s6{grid-column:span 6}
+@media(max-width:1080px){.s7,.s5,.s4,.s8,.s6{grid-column:span 12}}
+.inner2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.inner3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 18px}
+@media(max-width:900px){.inner2,.inner3{grid-template-columns:1fr}}
+.subh{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--mut);margin:10px 0 5px}
+.subh:first-child{margin-top:0}
+
+/* ---------- data bits ---------- */
+.kv{display:flex;justify-content:space-between;gap:12px;padding:2.5px 0;border-bottom:1px dashed var(--line2);font-size:12px}
+.kv:last-child{border-bottom:none}
+.kv .k{color:var(--mut);flex:none}
+.kv .v{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;word-break:break-word}
+.bar{height:6px;background:#edf1f7;border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--blue);border-radius:99px;transition:width .5s}
+.bar.teal>i{background:var(--teal)}.bar.amber>i{background:var(--amber)}.bar.red>i{background:var(--red)}.bar.green>i{background:var(--green)}.bar.violet>i{background:var(--violet)}
+.barlbl{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:3px;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;background:#eef2f7;color:#33475f;font-size:11px;font-weight:600;margin:1px 2px 1px 0;white-space:nowrap}
+.chip.ok{background:#dcfce7;color:#166534}.chip.bad{background:#fee2e2;color:#991b1b}.chip.warn{background:#fef3c7;color:#92400e}.chip.info{background:#dbeafe;color:#1e40af}
+.tblwrap{overflow:auto;border:1px solid var(--line2);border-radius:9px}
+.scroll300{max-height:300px}.scroll420{max-height:420px}.scroll220{max-height:220px}
+table.tbl{width:100%;border-collapse:collapse;font-size:12px}
+table.tbl th{position:sticky;top:0;background:#f7f9fc;text-align:left;color:var(--mut);font-weight:700;font-size:10.5px;letter-spacing:.4px;text-transform:uppercase;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+table.tbl td{padding:3.5px 8px;border-bottom:1px solid var(--line2);vertical-align:top;font-variant-numeric:tabular-nums}
+table.tbl tr:last-child td{border-bottom:none}
+table.tbl tbody tr:hover{background:#f8fafd}
+.num{text-align:right!important}
+.mut{color:var(--mut)}.small{font-size:11px}
+.coregrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:5px;margin-top:6px}
+.corecell{background:#f7f9fc;border:1px solid var(--line2);border-radius:7px;padding:4px 6px 5px;text-align:center}
+.corecell .cn{font-size:9.5px;color:var(--mut2);font-weight:700}
+.corecell .cp{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.corecell .bar{margin-top:3px;height:4px}
+.bigpct{font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.flexrow{display:flex;gap:14px;align-items:center}
+.grow{flex:1;min-width:0}
+.tog{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.tog i{width:9px;height:9px;border-radius:99px;display:inline-block}
+.tog.on i{background:var(--green)}.tog.off i{background:#cbd5e1}
+.envcols{columns:3;column-gap:22px;font-size:11.5px}
+@media(max-width:900px){.envcols{columns:1}}
+.envcols .kv{break-inside:avoid}
+pre.lines{background:#f7f9fc;border:1px solid var(--line2);border-radius:9px;padding:8px 10px;font-size:11px;overflow:auto;max-height:220px;font-family:Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.evt{padding:5px 0;border-bottom:1px dashed var(--line2);font-size:12px}
+.evt:last-child{border-bottom:none}
+.evt .em{color:var(--mut);font-size:11.5px}
+.empty{color:var(--mut2);font-size:12px;padding:6px 0;font-style:italic}
+.pending{color:var(--amber);font-size:12px;padding:6px 0}
+
+/* processes */
+.procctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.procctl input[type=search]{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font:12.5px inherit;width:210px;background:#fbfcfe}
+.procctl select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:12.5px inherit;background:#fff}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:none;background:#fff;font:600 12px inherit;padding:5px 11px;cursor:pointer;color:var(--mut)}
+.seg button.on{background:var(--blue);color:#fff}
+.killbtn{border:1px solid #fecaca;background:#fff5f5;color:var(--red);font:700 10.5px inherit;border-radius:6px;padding:2px 8px;cursor:pointer}
+.killbtn:hover{background:#fee2e2}
+.killbtn:disabled{opacity:.4;cursor:default;border-color:var(--line);background:#f8fafc;color:var(--mut2)}
+.procname{font-weight:600}
+.proctitle{color:var(--mut2);font-size:11px;font-weight:400}
+.footer{max-width:1440px;margin:14px auto 0;padding:0 16px;color:var(--mut2);font-size:11px;display:flex;gap:14px;flex-wrap:wrap}
+@media print{header .hright,nav.pills,.banner,.procctl{display:none}body{background:#fff}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hbar">
+    <div class="logo">
+      <svg width="34" height="34" viewBox="0 0 34 34"><rect x="1" y="1" width="32" height="32" rx="8" fill="#2563eb"/><path d="M7 18h5l2.5-6 3.5 11 2.5-5H27" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <div class="t1">SysScope</div>
+        <div class="t2" id="hostLine">Windows machine inspector — gathering…</div>
+      </div>
+    </div>
+    <div class="hright">
+      <div class="hclock">
+        <div class="c1" id="clock">--:--:--</div>
+        <div class="c2" id="uptimeTick">uptime —</div>
+      </div>
+      <span class="badge snap" id="liveBadge"><span class="dot"></span><span id="liveBadgeTxt">snapshot</span></span>
+      <button class="btn" id="hwBtn" title="Re-collect slow hardware inventory (static data)">⟳ Hardware</button>
+      <button class="btn primary" id="refreshBtn" title="Re-collect live metrics now">⟳ Refresh</button>
+    </div>
+  </div>
+  <nav class="pills" id="pills">
+    <a href="#kpis">Overview</a><a href="#cpu">CPU</a><a href="#memory">Memory</a><a href="#storage">Storage</a><a href="#gpu">GPU &amp; Display</a><a href="#network">Network</a><a href="#processes">Processes</a><a href="#services">Services</a><a href="#battery">Battery &amp; Power</a><a href="#security">Security</a><a href="#software">Software</a><a href="#system">System</a><a href="#browserCard">Browser</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <div class="banner" id="snapBanner">
+    <span>⚠ <b>Live collector not connected.</b> <span id="snapWhen">Run <code>launch.bat</code> next to this file for live data — it auto-connects when ready. <span class="mut">(Browser-only metrics further down still work.)</span></span></span>
+    <button class="btn" id="retryBtn">Retry connection</button>
+  </div>
+
+  <!-- KPI strip -->
+  <div class="kpis" id="kpis">
+    <div class="kpi"><div class="kl">CPU load<span id="kCpuCore" class="mut"></span></div><div class="kv2" id="kCpu">—</div><div class="ks" id="kCpuSub">—</div><canvas id="sparkCpu" width="300" height="52"></canvas></div>
+    <div class="kpi"><div class="kl">Memory</div><div class="kv2" id="kMem">—</div><div class="ks" id="kMemSub">—</div><canvas id="sparkMem" width="300" height="52"></canvas></div>
+    <div class="kpi"><div class="kl">Disk <span id="kDiskDev">C:</span></div><div class="kv2" id="kDisk">—</div><div class="ks" id="kDiskSub">—</div><div class="bar" id="kDiskBar"><i style="width:0%"></i></div></div>
+    <div class="kpi"><div class="kl">GPU engines</div><div class="kv2" id="kGpu">—</div><div class="ks" id="kGpuSub">—</div><div class="bar violet" id="kGpuBar"><i style="width:0%"></i></div></div>
+    <div class="kpi"><div class="kl">Network ↓ ↑</div><div class="kv2" id="kNet">—</div><div class="ks" id="kNetSub">—</div><canvas id="sparkNet" width="300" height="52"></canvas></div>
+    <div class="kpi"><div class="kl">Battery</div><div class="kv2" id="kBat">—</div><div class="ks" id="kBatSub">—</div><div class="bar green" id="kBatBar"><i style="width:0%"></i></div></div>
+    <div class="kpi"><div class="kl">Processes</div><div class="kv2" id="kProc">—</div><div class="ks" id="kProcSub">—</div><div class="ks" id="kUptimeSub" style="margin-top:4px">—</div></div>
+  </div>
+
+  <div class="grid">
+    <!-- CPU -->
+    <section class="card s7" id="cpu">
+      <h3><span class="cdot" style="background:var(--blue)"></span>Processor<span class="csub" id="cpuSub"></span></h3>
+      <div id="cpuDyn"></div>
+      <div class="subh">Specifications</div>
+      <div id="cpuStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Memory -->
+    <section class="card s5" id="memory">
+      <h3><span class="cdot" style="background:var(--teal)"></span>Memory<span class="csub" id="memSub"></span></h3>
+      <div id="memDyn"></div>
+      <div id="memStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Storage -->
+    <section class="card s7" id="storage">
+      <h3><span class="cdot" style="background:var(--violet)"></span>Storage<span class="csub" id="diskSub"></span></h3>
+      <div id="diskStatic"><div class="pending">Collecting hardware details…</div></div>
+      <div class="subh">Live I/O (per physical disk)</div>
+      <div id="diskPerf"></div>
+    </section>
+
+    <!-- GPU -->
+    <section class="card s5" id="gpu">
+      <h3><span class="cdot" style="background:#db2777"></span>GPU &amp; Display<span class="csub" id="gpuSub"></span></h3>
+      <div id="gpuDyn"></div>
+      <div id="gpuStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Network -->
+    <section class="card s12" id="network">
+      <h3><span class="cdot" style="background:var(--teal)"></span>Network<span class="csub" id="netSub"></span></h3>
+      <div class="inner2">
+        <div>
+          <div class="subh">Adapters &amp; addressing</div>
+          <div id="netStatic"><div class="pending">Collecting hardware details…</div></div>
+          <div id="wifiBox"></div>
+        </div>
+        <div>
+          <div class="subh">Live throughput &amp; TCP</div>
+          <div id="netDyn"></div>
+        </div>
+      </div>
+      <div class="subh">Listening ports</div>
+      <div id="listeners"><div class="empty">—</div></div>
+    </section>
+
+    <!-- Processes -->
+    <section class="card s12" id="processes">
+      <h3><span class="cdot" style="background:var(--amber)"></span>Processes<span class="csub" id="procSub"></span></h3>
+      <div class="procctl">
+        <input type="search" id="procSearch" placeholder="Filter by name, title, path, PID…">
+        <div class="seg" id="procViewSeg">
+          <button data-view="cpu" class="on">Top CPU</button><button data-view="mem">Top memory</button><button data-view="all">All processes</button>
+        </div>
+        <select id="procSort" title="Sort">
+          <option value="cpu">Sort: CPU %</option><option value="mem">Sort: Memory</option><option value="io">Sort: I/O rate</option><option value="name">Sort: Name</option><option value="pid">Sort: PID</option>
+        </select>
+        <span class="note" id="procSummary"></span>
+        <span class="note" style="margin-left:auto">Kill buttons require the live collector.</span>
+      </div>
+      <div class="tblwrap scroll420">
+        <table class="tbl">
+          <thead><tr><th>PID</th><th>Process</th><th class="num">CPU %</th><th class="num">Memory</th><th class="num">Private</th><th class="num">Peak WS</th><th class="num">I/O read</th><th class="num">I/O write</th><th class="num">Pg faults/s</th><th class="num">Thr</th><th class="num">Handles</th><th>Started</th><th></th></tr></thead>
+          <tbody id="procBody"><tr><td colspan="13" class="mut">Collecting…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Services -->
+    <section class="card s7" id="services">
+      <h3><span class="cdot" style="background:var(--blue)"></span>Services &amp; Drivers<span class="csub" id="svcSub"></span></h3>
+      <div id="svcStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Battery -->
+    <section class="card s5" id="battery">
+      <h3><span class="cdot" style="background:var(--green)"></span>Battery &amp; Power<span class="csub" id="batSub"></span></h3>
+      <div id="battDyn"></div>
+      <div id="battStatic"></div>
+    </section>
+
+    <!-- Security -->
+    <section class="card s7" id="security">
+      <h3><span class="cdot" style="background:var(--red)"></span>Security<span class="csub" id="secSub"></span></h3>
+      <div id="secStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- System / host -->
+    <section class="card s5" id="system">
+      <h3><span class="cdot" style="background:var(--mut)"></span>System &amp; Host<span class="csub" id="hostSub"></span></h3>
+      <div id="hostStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Users -->
+    <section class="card s5" id="usersCard">
+      <h3><span class="cdot" style="background:var(--violet)"></span>Users &amp; Sessions</h3>
+      <div id="usersStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Startup & tasks -->
+    <section class="card s7" id="startupCard">
+      <h3><span class="cdot" style="background:var(--amber)"></span>Startup &amp; Scheduled Tasks<span class="csub" id="startupSub"></span></h3>
+      <div id="startupStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Software -->
+    <section class="card s7" id="software">
+      <h3><span class="cdot" style="background:var(--blue)"></span>Installed Software<span class="csub" id="swSub"></span></h3>
+      <div id="swStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Runtimes -->
+    <section class="card s5" id="runtimesCard">
+      <h3><span class="cdot" style="background:var(--teal)"></span>Dev Runtimes on PATH</h3>
+      <div id="rtStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Events -->
+    <section class="card s7" id="eventsCard">
+      <h3><span class="cdot" style="background:var(--red)"></span>Event Log — last 24–48h<span class="csub" id="evSub"></span></h3>
+      <div id="evStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Folders -->
+    <section class="card s5" id="foldersCard">
+      <h3><span class="cdot" style="background:var(--amber)"></span>Profile Folders &amp; Misc<span class="csub" id="foldSub"></span></h3>
+      <div id="foldStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+
+    <!-- Devices -->
+    <section class="card s12" id="devicesCard">
+      <h3><span class="cdot" style="background:var(--violet)"></span>Devices — USB · Bluetooth · Printers<span class="csub" id="devSub"></span></h3>
+      <div class="inner3">
+        <div><div class="subh">USB devices</div><div id="usbStatic"><div class="pending">Collecting…</div></div></div>
+        <div><div class="subh">Bluetooth</div><div id="btStatic"><div class="pending">Collecting…</div></div></div>
+        <div><div class="subh">Printers</div><div id="prnStatic"><div class="pending">Collecting…</div></div></div>
+      </div>
+    </section>
+
+    <!-- Browser -->
+    <section class="card s12" id="browserCard">
+      <h3><span class="cdot" style="background:#0891b2"></span>This Browser / Runtime<span class="csub">measured live by JavaScript</span></h3>
+      <div id="browserStatic"></div>
+    </section>
+
+    <!-- Environment -->
+    <section class="card s12" id="envCard">
+      <h3><span class="cdot" style="background:var(--mut)"></span>Environment Variables<span class="csub" id="envSub"></span></h3>
+      <div id="envStatic"><div class="pending">Collecting hardware details…</div></div>
+    </section>
+  </div>
+</div>
+
+<div class="footer">
+  <span>SysScope · single-file dashboard · collectors: <code>dyn.ps1</code> (live, ~5s) + <code>static.ps1</code> (hardware inventory, cached 10 min) via <code>server.js</code></span>
+  <span id="footTimes"></span>
+</div>
+
+<script>
+"use strict";
+/* Snapshot captured from this machine at build time. Live mode replaces it. */
+const SNAPSHOT = null;
+const API = location.protocol.startsWith('http') ? location.origin + '/api' : 'http://127.0.0.1:8917/api';
+
+const $ = id => document.getElementById(id);
+const esc = s => s == null ? "—" : String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = (v, d=0) => v == null || isNaN(v) ? "—" : Number(v).toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d});
+const gb = v => v == null ? "—" : num(v,2) + " GB";
+const mb = v => v == null ? "—" : num(v,1) + " MB";
+const pct1 = v => v == null ? "—" : num(v,1) + "%";
+const dur = sec => { if(sec==null) return "—"; sec=Math.max(0,Math.floor(sec)); const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60),s=sec%60;
+  return (d?d+"d ":"")+(h?h+"h ":"")+(m?m+"m ":"")+s+"s"; };
+const durHM = min => { if(min==null) return "—"; const h=Math.floor(min/60),m=min%60; return (h?h+"h ":"")+(m?m+"m":"")||"0m"; };
+const barCls = p => p>=90?"red":p>=75?"amber":p>=50?"":"green";
+function bar(p, cls){ p = Math.max(0,Math.min(100, p||0)); return '<div class="bar '+(cls||barCls(p))+'"><i style="width:'+num(p,1)+'%;"></i></div>'; }
+function kv(k,v){ return '<div class="kv"><span class="k">'+esc(k)+'</span><span class="v">'+v+'</span></div>'; }
+function chip(txt, cls){ return '<span class="chip '+(cls||'')+'">'+esc(txt)+'</span>'; }
+function boolChip(v, yesTxt, noTxt){ return v==null?chip("unknown","warn"):v?chip(yesTxt||"yes","ok"):chip(noTxt||"no",""); }
+function tog(label, on){ return '<span class="tog '+(on?"on":"off")+'"><i></i>'+esc(label)+'</span>'; }
+
+const state = { static:null, dynamic:null, live:false, bootedAt:Date.now(), baseUptime:null, baseAt:0,
+  procView:"cpu", procSort:"cpu",
+  hist:{ cpu:[], mem:[], netIn:[], netOut:[] } };
+
+/* ---------------- sparklines ---------------- */
+function spark(id, data, color){
+  const c = $(id); if(!c) return;
+  const dpr = Math.min(2, window.devicePixelRatio||1);
+  const w = c.clientWidth||300, h = 26;
+  if(c.width !== w*dpr){ c.width=w*dpr; c.height=h*dpr; }
+  const x = c.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,w,h);
+  if(data.length<2) return;
+  const max = Math.max(...data, 1), min = 0;
+  x.beginPath();
+  data.forEach((v,i)=>{ const px=i/(data.length-1)*w, py=h-2-((v-min)/(max-min))*(h-6); i?x.lineTo(px,py):x.moveTo(px,py); });
+  x.strokeStyle=color; x.lineWidth=1.6; x.stroke();
+  x.lineTo(w,h); x.lineTo(0,h); x.closePath();
+  x.fillStyle=color+"22"; x.fill();
+}
+function pushHist(){
+  const d = state.dynamic, s = state.static; if(!d) return;
+  state.hist.cpu.push(d.cpuTotalPct||0);
+  if(s && s.memory && d.memoryPerf){ state.hist.mem.push(Math.max(0,(1-(d.memoryPerf.availableMB*1024*1024/ (s.memory.totalGB*1073741824)))*100)); }
+  const ni = (d.netPerf||[]).reduce((a,n)=>a+(n.recvKBs||0),0), no = (d.netPerf||[]).reduce((a,n)=>a+(n.sentKBs||0),0);
+  state.hist.netIn.push(ni); state.hist.netOut.push(no);
+  for(const k in state.hist) if(state.hist[k].length>60) state.hist[k].shift();
+  spark('sparkCpu', state.hist.cpu, '#2563eb');
+  spark('sparkMem', state.hist.mem, '#0e9f8a');
+  spark('sparkNet', state.hist.netIn, '#7c3aed');
+}
+
+/* ---------------- header clock/uptime ---------------- */
+function tickClock(){
+  const now = new Date();
+  $('clock').textContent = now.toLocaleTimeString('en-GB');
+  let up = null;
+  if(state.baseUptime!=null && state.baseUptime>0) up = state.baseUptime + (Date.now()-state.baseAt)/1000;
+  else if(state.static && state.static.host && state.static.host.lastBoot) up = (Date.now() - new Date(state.static.host.lastBoot.replace(' ','T')).getTime())/1000;
+  else if(state.dynamic && state.dynamic.uptimeSec) up = state.dynamic.uptimeSec;
+  $('uptimeTick').textContent = up!=null ? "uptime " + dur(up) : "uptime —";
+}
+setInterval(tickClock, 1000);
+
+/* ---------------- KPIs ---------------- */
+function renderKpis(){
+  const d = state.dynamic, s = state.static;
+  if(d){
+    $('kCpu').innerHTML = pct1(d.cpuTotalPct);
+    $('kCpuSub').textContent = (s&&s.cpu&&s.cpu.items[0] ? s.cpu.items[0].name : "CPU") ;
+    $('kCpuCore').textContent = (d.cpuPerfPct && s && s.cpu && s.cpu.items[0]) ? "≈" + num((s.cpu.items[0].maxClockMHz*d.cpuPerfPct/100)/1000,2) + " GHz eff." : "";
+    const ni = (d.netPerf||[]).reduce((a,n)=>a+(n.recvKBs||0),0), no = (d.netPerf||[]).reduce((a,n)=>a+(n.sentKBs||0),0);
+    $('kNet').innerHTML = num(ni, (!Number.isInteger(ni)?1:0)) + ' <small>KB/s ↓</small> ' + num(no, (!Number.isInteger(no)?1:0)) + ' <small>KB/s ↑</small>';
+    $('kNetSub').textContent = (d.netPerf||[]).map(n=>n.name).join(' · ') || "no traffic";
+    const ge = d.gpuEngines||[];
+    const gmax = ge.length?Math.max(...ge.map(g=>g.utilPct||0)):null;
+    $('kGpu').innerHTML = gmax==null ? "—" : pct1(gmax);
+    $('kGpuSub').textContent = ge.length ? ge.slice(0,2).map(g=>g.engine+" "+pct1(g.utilPct)).join(' · ') : "idle / not reported";
+    $('kGpuBar').firstElementChild.style.width = (gmax||0) + "%";
+    if(d.processes){ $('kProc').innerHTML = num(d.processes.count); $('kProcSub').textContent = num(d.processes.threadsTotal)+" threads · "+num(d.processes.handlesTotal)+" handles"; }
+    if(d.batteryDyn){ $('kBat').innerHTML = pct1(d.batteryDyn.pct); $('kBatSub').textContent = d.batteryDyn.status + (d.batteryDyn.charging?" ⚡":"");
+      $('kBatBar').firstElementChild.style.width = (d.batteryDyn.pct||0)+"%";
+      $('kBatBar').className = "bar " + (d.batteryDyn.pct>50?"green":d.batteryDyn.pct>20?"amber":"red"); }
+  }
+  if(s){
+    if(s.memory){ $('kMem').innerHTML = pct1(s.memory.usedPct);
+      let usedPct = s.memory.usedPct;
+      if(d && d.memoryPerf) usedPct = Math.max(0,(1-(d.memoryPerf.availableMB*1024*1024/(s.memory.totalGB*1073741824)))*100);
+      $('kMem').innerHTML = pct1(usedPct);
+      $('kMemSub').textContent = gb(s.memory.usedGB) + " of " + gb(s.memory.totalGB) + " used"; }
+    const vol = (s.disks&&s.disks.volumes||[]).find(v=>v.device==="C:") || (s.disks&&s.disks.volumes||[])[0];
+    if(vol){ $('kDiskDev').textContent = vol.device; $('kDisk').innerHTML = pct1(vol.usedPct);
+      $('kDiskSub').textContent = gb(vol.freeGB)+" free of "+gb(vol.sizeGB);
+      $('kDiskBar').firstElementChild.style.width = vol.usedPct+"%"; $('kDiskBar').className="bar "+barCls(vol.usedPct); }
+    if(s.host && s.host.lastBoot){ /* uptime shown in header */ }
+  }
+  if(d && d.uptimeSec>0){ state.baseUptime = d.uptimeSec; state.baseAt = Date.now(); $('kUptimeSub').textContent = "up " + dur(d.uptimeSec); }
+}
+
+/* ---------------- CPU card ---------------- */
+function renderCpuDyn(){
+  const d = state.dynamic, s = state.static; if(!d) return;
+  const c0 = s&&s.cpu&&s.cpu.items[0];
+  const eff = (c0 && d.cpuPerfPct) ? Math.round(c0.maxClockMHz*d.cpuPerfPct/100) : null;
+  $('cpuSub').textContent = c0 ? (c0.cores+" cores · "+c0.logical+" threads") : "";
+  let h = '<div class="flexrow"><div><div class="bigpct" style="color:'+(d.cpuTotalPct>=80?'var(--red)':d.cpuTotalPct>=50?'var(--amber)':'var(--blue)')+'">'+pct1(d.cpuTotalPct)+'</div><div class="note">overall load</div></div>';
+  h += '<div class="grow">'+ kv('Idle', pct1(d.cpuIdlePct)) + kv('DPC time', pct1(d.cpuDpcPct)) + kv('Interrupt time', pct1(d.cpuInterruptPct));
+  h += kv('Context switches/s', num(d.system&&d.system.contextSwitches)) + kv('System calls/s', num(d.system&&d.system.sysCalls)) + kv('Processor queue', num(d.system&&d.system.queueLen));
+  h += kv('Effective clock', eff? num(eff)+' MHz' : (c0? num(c0.maxClockMHz)+' MHz (reported max)':'—'));
+  h += '</div></div>';
+  if(d.cores && d.cores.length){
+    h += '<div class="subh">Per logical processor</div><div class="coregrid">';
+    d.cores.forEach(c=>{ const p=c.utilPct||0;
+      h += '<div class="corecell"><div class="cn">CPU '+c.core+'</div><div class="cp" style="color:'+(p>=80?'var(--red)':p>=50?'var(--amber)':'var(--ink)')+'">'+num(p,0)+'%</div>'+bar(p)+'</div>'; });
+    h += '</div>';
+  }
+  $('cpuDyn').innerHTML = h;
+}
+function renderCpuStatic(){
+  const s = state.static; if(!s||!s.cpu) return;
+  const items = s.cpu.items||[];
+  let h = items.map(c =>
+    kv('Model', esc(c.name)) +
+    kv('Cores / threads', num(c.cores)+' / '+num(c.logical)) +
+    kv('Max clock', num(c.maxClockMHz)+' MHz') +
+    kv('Socket', esc(c.socket)) +
+    kv('Cache L2 / L3', num(c.l2MB,2)+' MB / '+num(c.l3MB,1)+' MB') +
+    kv('Address width', num(c.addrWidth)+' bit') +
+    '<div style="margin-top:5px">'+ chip('Virtualisation firmware: '+(c.virtFirmware?'on':'off'), c.virtFirmware?'ok':'') +
+    chip('SLAT: '+(c.slat?'yes':'no'), c.slat?'ok':'') + chip('DEP available: '+(c.depAvail?'yes':'no'), c.depAvail?'ok':'') + '</div>'
+  ).join('<div style="height:6px"></div>');
+  $('cpuStatic').innerHTML = h || '<div class="empty">—</div>';
+}
+
+/* ---------------- Memory card ---------------- */
+function renderMemDyn(){
+  const d = state.dynamic, s = state.static; if(!d||!d.memoryPerf) return;
+  const m = d.memoryPerf;
+  let h = '<div class="barlbl" style="margin:0 0 3px"><span>Committed</span><span>'+gb(m.committedGB)+' / '+gb(m.commitLimitGB)+' ('+pct1(m.committedPct)+')</span></div>' + bar(m.committedPct,'teal');
+  h += '<div style="height:6px"></div>';
+  h += kv('Available', mb(m.availableMB)) + kv('Cache', mb(m.cacheMB)) + kv('Standby cache', mb(m.standbyMB)) + kv('Modified pages', mb(m.modifiedMB));
+  h += kv('Pool paged / non-paged', mb(m.poolPagedMB)+' / '+mb(m.poolNonpagedMB));
+  h += kv('Page faults/s', num(m.pageFaultsPerSec)) + kv('Pages/s', num(m.pagesPerSec)) + kv('Page reads/s', num(m.pageReadsPerSec)) + kv('Page writes/s', num(m.pageWritesPerSec));
+  $('memDyn').innerHTML = h;
+}
+function renderMemStatic(){
+  const s = state.static; if(!s||!s.memory) return;
+  const m = s.memory;
+  $('memSub').textContent = gb(m.usedGB)+" / "+gb(m.totalGB)+" used";
+  let h = '<div class="barlbl" style="margin:0 0 3px"><span>Physical memory</span><span>'+gb(m.usedGB)+' of '+gb(m.totalGB)+' ('+pct1(m.usedPct)+')</span></div>' + bar(m.usedPct);
+  h += '<div style="height:6px"></div>';
+  h += kv('Free', gb(m.freeGB)) + kv('Virtual total / free', gb(m.virtualTotalGB)+' / '+gb(m.virtualFreeGB));
+  if(m.modules && m.modules.length){
+    h += '<div class="subh">Modules (sum may exceed usable — iGPU reserves memory)</div><div class="tblwrap scroll220"><table class="tbl"><thead><tr><th>Slot</th><th class="num">Capacity</th><th class="num">Speed</th><th class="num">Configured</th><th>Manufacturer</th><th>Part №</th></tr></thead><tbody>';
+    m.modules.forEach(x=>{ h += '<tr><td>'+esc(x.slot)+'</td><td class="num">'+gb(x.capacityGB)+'</td><td class="num">'+num(x.speedMHz)+' MT/s</td><td class="num">'+num(x.configuredMHz)+'</td><td>'+esc(x.manufacturer)+'</td><td>'+esc(x.partNumber)+'</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  if(m.pagefiles && m.pagefiles.length){
+    h += '<div class="subh">Page files</div>';
+    m.pagefiles.forEach(p=>{ h += kv(esc(p.file), gb(p.currentGB)+' used · '+gb(p.allocatedGB)+' allocated · peak '+gb(p.peakGB)); });
+  }
+  $('memStatic').innerHTML = h;
+}
+
+/* ---------------- Storage ---------------- */
+function renderDiskStatic(){
+  const s = state.static; if(!s||!s.disks) return;
+  const vols = s.disks.volumes||[];
+  $('diskSub').textContent = vols.map(v=>v.device+" "+v.freeGB+"G free").join(' · ');
+  let h = vols.map(v =>
+    '<div style="margin-bottom:9px"><div class="kv" style="border:none;padding-bottom:1px"><span class="k"><b>'+esc(v.device)+'</b> '+esc(v.label||'')+' <span class="mut">'+esc(v.fs)+'</span></span><span class="v">'+gb(v.sizeGB-v.freeGB)+' / '+gb(v.sizeGB)+' · '+pct1(v.usedPct)+'</span></div>'
+    + bar(v.usedPct) + '<div class="barlbl"><span>'+gb(v.freeGB)+' free</span><span>serial '+esc(v.serial)+'</span></div></div>'
+  ).join('');
+  const ph = s.disks.physical||[];
+  if(ph.length){
+    h += '<div class="subh">Physical disks</div><div class="tblwrap"><table class="tbl"><thead><tr><th>Model</th><th>Media</th><th>Bus</th><th class="num">Size</th><th>Health</th><th class="num">Wear %</th><th class="num">Temp</th><th class="num">Power-on hrs</th><th class="num">Read/write errors</th></tr></thead><tbody>';
+    ph.forEach(p=>{ h += '<tr><td>'+esc(p.model)+'</td><td>'+esc(p.media)+'</td><td>'+esc(p.bus)+'</td><td class="num">'+gb(p.sizeGB)+'</td><td>'+chip(p.health, p.health==='Healthy'?'ok':'bad')+'</td><td class="num">'+(p.wearPct==null?'—':num(p.wearPct)+'%')+'</td><td class="num">'+(p.tempC==null?'—':num(p.tempC)+'°C')+'</td><td class="num">'+num(p.powerOnHours)+'</td><td class="num">'+num(p.readErr)+' / '+num(p.writeErr)+'</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  const parts = s.disks.partitions||[];
+  if(parts.length){
+    h += '<div class="subh">Partitions</div>' + parts.map(p=>chip('Disk '+p.disk+' · Pt '+p.part+' · '+num(p.sizeGB,2)+' GB · '+p.type+(p.bootable?' · BOOT':''), p.bootable?'info':'')).join('');
+  }
+  $('diskStatic').innerHTML = h;
+}
+function renderDiskPerf(){
+  const d = state.dynamic; if(!d) return;
+  const rows = (d.diskPerf||[]).filter(x=>x.name!=='_Total');
+  if(!rows.length){ $('diskPerf').innerHTML='<div class="empty">No disk activity counters.</div>'; return; }
+  let h = rows.map(p =>
+    '<div class="kv"><span class="k">'+esc(p.name)+'</span><span class="v">'+pct1(p.utilPct)+' busy · Q '+num(p.queue)+' · ↓ '+num(p.readKBs,1)+' KB/s · ↑ '+num(p.writeKBs,1)+' KB/s'+(p.readMs?' · read '+num(p.readMs,2)+'ms':'')+(p.writeMs?' · write '+num(p.writeMs,2)+'ms':'')+'</span></div>'
+  ).join('');
+  $('diskPerf').innerHTML = h;
+}
+
+/* ---------------- GPU ---------------- */
+function renderGpuDyn(){
+  const d = state.dynamic; if(!d) return;
+  const ge = d.gpuEngines||[];
+  $('gpuDyn').innerHTML = ge.length
+    ? '<div class="subh">Live engine utilisation</div>' + ge.map(g=>kv(esc(g.engine)+' · pid '+esc(g.pid), pct1(g.utilPct))).join('')
+    : '<div class="note" style="margin-bottom:6px">GPU engines idle / not reported right now.</div>';
+}
+function renderGpuStatic(){
+  const s = state.static; if(!s||!s.gpu) return;
+  const g = s.gpu, items = g.items||[];
+  $('gpuSub').textContent = items.map(x=>x.name).join(' · ');
+  let h = items.map(x =>
+    kv('Adapter', esc(x.name)) + kv('VRAM (reported)', gb(x.vramGB)) + kv('Driver', esc(x.driverVersion)+' · '+esc(String(x.driverDate||'').slice(0,10)))
+    + kv('Status', chip(x.status, x.status==='OK'?'ok':'bad')) + (x.currentRes?kv('Current mode', esc(x.currentRes)):'') + (x.videoMode?kv('Video mode', esc(x.videoMode)):'')
+  ).join('<div style="height:6px"></div>');
+  const mons = g.monitors||[];
+  if(mons.length){
+    h += '<div class="subh">Monitors</div>';
+    mons.forEach((m,i)=>{ const sz=(g.monitorSizes||[])[i];
+      h += kv(esc(m.name), chip(m.active?'active':'inactive', m.active?'ok':'') + ' ' + esc(m.manufacturer||'') + (sz&&sz.diagonalIn?' · '+num(sz.diagonalIn,1)+'″ ('+sz.widthCm+'×'+sz.heightCm+' cm)':'') + (m.year?' · '+esc(m.year):'') + (m.serial&&m.serial!=='0'?' · S/N '+esc(m.serial):''));
+    });
+  }
+  if((g.audio||[]).length) h += '<div class="subh">Audio devices</div>' + g.audio.map(a=>kv(esc(a.name), esc(a.manufacturer||a.status||''))).join('');
+  if((g.inputDevices||[]).length) h += '<div class="subh">Keyboard / pointing</div><div>' + [...new Set(g.inputDevices)].map(x=>chip(x)).join('') + '</div>';
+  $('gpuStatic').innerHTML = h;
+}
+
+/* ---------------- Network ---------------- */
+function renderNetStatic(){
+  const s = state.static; if(!s||!s.network) return;
+  const n = s.network, ads = n.adapters||[];
+  $('netSub').textContent = ads.length + " active adapter(s)";
+  let h = '<div class="tblwrap scroll300"><table class="tbl"><thead><tr><th>Adapter</th><th>MAC</th><th>IP addresses</th><th>Gateway</th><th>DHCP server</th></tr></thead><tbody>';
+  ads.forEach(a=>{ h += '<tr><td>'+esc(a.name)+'</td><td>'+esc(a.mac)+'</td><td>'+(a.ips||[]).map(ip=>chip(ip)).join('')+'</td><td>'+esc(a.gateway)+'</td><td>'+esc(a.dhcpServer)+'</td></tr>'; });
+  h += '</tbody></table></div>';
+  h += kv('DNS servers', (n.dnsServers||[]).map(esc).join(' · ') || '—');
+  if(n.defaultRoute) h += kv('Default route', esc(n.defaultRoute.nextHop)+' · metric '+num(n.defaultRoute.metric)+' · iface metric '+num(n.defaultRoute.ifMetric));
+  if(n.publicIp){ const p=n.publicIp; h += kv('Public IP', esc(p.query)+' — '+esc(p.city||'')+', '+esc(p.regionName||'')+' '+esc(p.country||'')) + kv('ISP', esc(p.isp)) + kv('Geo / timezone', (p.lat!=null?num(p.lat,2)+', '+num(p.lon,2):'—')+' · '+esc(p.timezone||'')); }
+  $('netStatic').innerHTML = h;
+  if(n.wifi){ const w=n.wifi;
+    $('wifiBox').innerHTML = '<div class="subh">Wi-Fi</div>'
+      + kv('SSID', esc(w.ssid)+' '+chip(w.state, w.state==='connected'?'ok':'warn'))
+      + kv('Band / channel', esc(w.band)+' · ch '+esc(w.channel))
+      + kv('Radio', esc(w.radio)) + kv('Signal', esc(w.signal)+(w.signal?bar(parseFloat(w.signal),'teal'):''))
+      + kv('Rates ↓/↑', esc(w.recvRate||'—')+' / '+esc(w.sendRate||'—'))
+      + kv('Security', esc(w.auth)+' · '+esc(w.cipher));
+  }
+}
+function renderNetDyn(){
+  const d = state.dynamic; if(!d) return;
+  const tp = d.netPerf||[];
+  let h = tp.length ? tp.map(p=>{
+    const tot = (p.recvKBs||0)+(p.sentKBs||0), mx = Math.max(...tp.map(x=>(x.recvKBs||0)+(x.sentKBs||0)),1);
+    return '<div style="margin-bottom:7px"><div class="kv" style="border:none;padding-bottom:1px"><span class="k">'+esc(p.name)+'</span><span class="v">↓ '+num(p.recvKBs,1)+' · ↑ '+num(p.sentKBs,1)+' KB/s</span></div>'+bar(tot/mx*100,'teal')+'</div>';
+  }).join('') : '<div class="empty">No traffic in this sample.</div>';
+  const ts = d.tcpStates||{}, keys = Object.keys(ts);
+  if(keys.length){ h += '<div class="subh">TCP connection states</div><div>' + keys.sort().map(k=>chip(k+': '+num(ts[k]), k==='Listen'?'info':k==='Established'?'ok':k==='TimeWait'?'warn':'')) + '</div>'; }
+  $('netDyn').innerHTML = h;
+  const ls = d.listeners||[];
+  $('listeners').innerHTML = ls.length
+    ? '<div class="tblwrap scroll300"><table class="tbl"><thead><tr><th class="num">Port</th><th>Bind address</th><th>Process</th><th class="num">PID</th></tr></thead><tbody>'
+      + ls.map(l=>'<tr><td class="num"><b>'+num(l.port)+'</b></td><td>'+esc(l.addr)+'</td><td>'+esc(l.proc||'—')+'</td><td class="num">'+num(l.pid)+'</td></tr>').join('')
+      + '</tbody></table></div>'
+    : '<div class="empty">No listening ports reported.</div>';
+}
+
+/* ---------------- Processes ---------------- */
+function procHeat(v, warn, bad){ return v>=bad?'background:#fee2e2':v>=warn?'background:#fef3c7':''; }
+function renderProcesses(){
+  const d = state.dynamic; if(!d||!d.processes) return;
+  const P = d.processes, q = ($('procSearch').value||'').trim().toLowerCase();
+  let list;
+  if(q){
+    list = P.all.filter(p => (p.name+' '+(p.mainWindow||'')+' '+(p.path||'')+' '+p.pid).toLowerCase().includes(q));
+  } else if(state.procView==='cpu') list = P.byCpu.slice();
+  else if(state.procView==='mem') list = P.byMem.slice();
+  else list = P.all.slice();
+  const by = state.procSort;
+  if(by==='cpu') list.sort((a,b)=>b.cpuPct-a.cpuPct);
+  else if(by==='mem') list.sort((a,b)=>b.memMB-a.memMB);
+  else if(by==='io') list.sort((a,b)=>(b.ioReadKBs+b.ioWriteKBs)-(a.ioReadKBs+a.ioWriteKBs));
+  else if(by==='name') list.sort((a,b)=>a.name.localeCompare(b.name));
+  else if(by==='pid') list.sort((a,b)=>a.pid-b.pid);
+  $('procSummary').textContent = num(P.count)+' processes · '+num(P.threadsTotal)+' threads · '+num(P.handlesTotal)+' handles · showing '+num(list.length);
+  const dis = state.live ? '' : 'disabled title="Start the live collector (launch.bat) to kill processes"';
+  $('procBody').innerHTML = list.map(p =>
+    '<tr>'
+    + '<td class="mut">'+num(p.pid)+'</td>'
+    + '<td><span class="procname">'+esc(p.name)+'</span>'+(p.mainWindow?' <span class="proctitle">'+esc(p.mainWindow)+'</span>':'')+'</td>'
+    + '<td class="num" style="'+procHeat(p.cpuPct,3,15)+'">'+num(p.cpuPct,1)+'</td>'
+    + '<td class="num" style="'+procHeat(p.memMB,400,1000)+'">'+num(p.memMB,1)+'</td>'
+    + '<td class="num">'+num(p.privateMB,0)+'</td>'
+    + '<td class="num mut">'+num(p.peakWsMB,0)+'</td>'
+    + '<td class="num">'+num(p.ioReadKBs,1)+'</td>'
+    + '<td class="num">'+num(p.ioWriteKBs,1)+'</td>'
+    + '<td class="num mut">'+num(p.pageFaults)+'</td>'
+    + '<td class="num">'+num(p.threads)+'</td>'
+    + '<td class="num">'+num(p.handles)+'</td>'
+    + '<td class="mut small">'+esc((p.startTime||'').slice(11))+'</td>'
+    + '<td><button class="killbtn" data-pid="'+p.pid+'" data-name="'+esc(p.name)+'" '+dis+'>Kill</button></td>'
+    + '</tr>'
+  ).join('') || '<tr><td colspan="13" class="mut">No processes match.</td></tr>';
+}
+$('procBody').addEventListener('click', async e => {
+  const b = e.target.closest('.killbtn'); if(!b || b.disabled) return;
+  const pid = b.dataset.pid, name = b.dataset.name;
+  if(!confirm('Kill process "'+name+'" (PID '+pid+')? Unsaved work in it may be lost.')) return;
+  b.textContent = '…'; b.disabled = true;
+  try {
+    const r = await (await fetch(API+'/kill', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pid:+pid})})).json();
+    if(r.error) alert('Could not kill: '+r.error); else { await fetchDynamic(true); }
+  } catch(err){ alert('Collector unreachable: '+err.message); }
+  b.textContent = 'Kill';
+});
+$('procSearch').addEventListener('input', renderProcesses);
+$('procSort').addEventListener('change', e=>{ state.procSort=e.target.value; renderProcesses(); });
+$('procViewSeg').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-view]'); if(!b) return;
+  document.querySelectorAll('#procViewSeg button').forEach(x=>x.classList.toggle('on', x===b));
+  state.procView = b.dataset.view; renderProcesses();
+});
+
+/* ---------------- Services ---------------- */
+function renderSvcStatic(){
+  const s = state.static; if(!s||!s.services) return;
+  const v = s.services;
+  $('svcSub').textContent = num(v.running)+' running · '+num(v.stopped)+' stopped · '+num(v.total)+' total';
+  let h = kv('Running / stopped / total', num(v.running)+' / '+num(v.stopped)+' / '+num(v.total)) + kv('Running drivers', num(v.driversRunning));
+  h += '<div class="subh">Running services (first '+(v.runningList||[]).length+')</div><div class="envcols" style="columns:2">';
+  (v.runningList||[]).forEach(x=>{ h += kv(esc(x.name), '<span class="mut" style="font-weight:400;font-size:10.5px">'+esc(x.startType)+'</span> '+esc(x.display)); });
+  h += '</div>';
+  if((v.driverNames||[]).length) h += '<div class="subh">Running drivers (sample)</div><div>' + v.driverNames.map(x=>chip(x)).join('') + '</div>';
+  $('svcStatic').innerHTML = h;
+}
+
+/* ---------------- Battery ---------------- */
+const CHEM = {1:'Other',2:'Unknown',3:'Lead-acid',4:'NiCd',5:'NiMH',6:'Li-ion',7:'Zinc-air',8:'Li-polymer'};
+function renderBattDyn(){
+  const d = state.dynamic, s = state.static; if(!d) return;
+  const b = d.batteryDyn;
+  if(!b){ $('battDyn').innerHTML = '<div class="empty">No battery detected (desktop / AC only).</div>'; $('batSub').textContent=''; return; }
+  $('batSub').textContent = b.status;
+  let h = '<div class="flexrow"><div class="bigpct" style="color:'+(b.pct>50?'var(--green)':b.pct>20?'var(--amber)':'var(--red)')+'">'+pct1(b.pct)+'</div><div class="grow">'
+    + kv('Status', esc(b.status)+(b.charging?' ⚡ charging':'') + chip(b.charging?'charging':'on battery/AC', b.charging?'ok':'info'))
+    + kv('Estimated runtime', b.estMinutes!=null?durHM(b.estMinutes):'— (on AC / unknown)')
+    + kv('Chemistry', esc(CHEM[b.chemistry]==='Unknown'?'Not reported (firmware code 2)':(CHEM[b.chemistry]||b.chemistry||'—'))) + '</div></div>';
+  h += bar(b.pct, b.pct>50?'green':b.pct>20?'amber':'red');
+  $('battDyn').innerHTML = h;
+}
+function renderBattStatic(){
+  const s = state.static; if(!s) return;
+  const bs = s.batteryStatic, pw = s.power||{};
+  let h = '';
+  if(bs){
+    const wear = bs.wearPct;
+    h += kv('Design capacity', bs.designMWh?num(bs.designMWh)+' mWh':'— (needs admin)') + kv('Full-charge capacity', bs.fullMWh?num(bs.fullMWh)+' mWh':'—')
+      + kv('Wear level', wear==null?'—':num(wear,1)+'% '+(wear<10?chip('healthy','ok'):wear<25?chip('moderate','warn'):chip('worn','bad')))
+      + kv('Cycle count', num(bs.cycleCount)) + (bs.serial?kv('Battery serial', esc(bs.serial)):'') + (bs.manufactureDate?kv('Manufacture date', esc(bs.manufactureDate)):'');
+  }
+  if(pw.activeScheme || !bs) h += kv('Active power plan', esc(pw.activeScheme||'—'));
+  if(pw.hiberfilGB!=null) h += kv('hiberfil.sys', gb(pw.hiberfilGB));
+  if((pw.sleepStates||[]).length) h += '<div class="subh">Sleep states (powercfg /a)</div><pre class="lines">'+esc(pw.sleepStates.join('\n'))+'</pre>';
+  $('battStatic').innerHTML = h;
+}
+
+/* ---------------- Security ---------------- */
+function renderSecStatic(){
+  const s = state.static; if(!s) return;
+  const sec = s.security||{}, def = sec.defender, host = s.host||{};
+  $('secSub').textContent = def ? (def.antivirus?'Antivirus on':'Antivirus OFF') : 'Defender status unavailable';
+  let h = '';
+  if(def){
+    h += '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px">'
+      + tog('Antivirus', def.antivirus) + tog('Real-time', def.realtime) + tog('Behaviour monitoring', def.behaviorMonitoring)
+      + tog('IOAV', def.ioav) + tog('Network inspection', def.nis) + tog('Tamper protection', def.tamper) + '</div>';
+    h += kv('Signatures', def.signatureAgeDays==null?'—':num(def.signatureAgeDays)+'d old · updated '+esc(def.signatureUpdated||''))
+      + kv('Engine / platform', esc(def.engineVersion)+' / '+esc(def.platformVersion))
+      + kv('Last quick scan', esc(String(def.lastQuickScan||'—').slice(0,10)) + (def.lastQuickScan?' '+esc(String(def.lastQuickScan).slice(11,16)):''))
+      + kv('Last full scan', esc(def.lastFullScan||'never'));
+  } else h += '<div class="empty">Windows Defender status could not be read.</div>';
+  const fw = sec.firewall||[];
+  if(fw.length) h += '<div class="subh">Firewall profiles</div><div>' + fw.map(f=>chip(f.name+': '+(f.enabled?'on':'off'), f.enabled?'ok':'bad')).join('') + '</div>';
+  h += '<div class="subh">Platform security</div>';
+  h += kv('Windows licence', host.licenseStatus===1?chip('activated','ok'):host.licenseStatus==null?'—':chip('status '+host.licenseStatus,'warn'))
+    + kv('Secure Boot', host.secureBoot==null?'—':host.secureBoot?chip('enabled','ok'):chip('DISABLED','bad'))
+    + kv('TPM', host.tpm ? (host.tpm.present==null?chip(esc(host.tpm.note||'unknown'),'warn'):chip('present · v'+host.tpm.version, host.tpm.ready?'ok':'warn')) : '—');
+  const bl = host.bitlocker||[];
+  if(bl.length) bl.forEach(b=>{ h += kv('BitLocker '+esc(b.mount), pct1(b.pctEncrypted)+' encrypted · '+esc(b.protection)); });
+  else h += kv('BitLocker', 'not reported / off');
+  if(host.pendingReboot) h += '<div style="margin-top:6px">'+chip('⚠ reboot pending','warn')+'</div>';
+  h += kv('Pending file-rename ops', num(host.pendingRenameOps));
+  const hf = s.hotfixes||[];
+  if(hf.length){
+    h += '<div class="subh">Recent hotfixes</div><div class="tblwrap scroll220"><table class="tbl"><thead><tr><th>KB</th><th>Installed</th><th>Type</th></tr></thead><tbody>'
+      + hf.map(x=>'<tr><td><b>'+esc(x.id)+'</b></td><td>'+esc(x.installedOn||'').slice(0,10)+'</td><td>'+esc(x.desc)+'</td></tr>').join('')
+      + '</tbody></table></div>';
+  }
+  $('secStatic').innerHTML = h;
+}
+
+/* ---------------- Host / system ---------------- */
+function renderHostStatic(){
+  const s = state.static; if(!s||!s.host) return;
+  const h = s.host, loc = s.locale||{};
+  $('hostSub').textContent = esc(h.osCaption||'');
+  let x = kv('Machine', esc(h.name)) + kv('Manufacturer / model', esc(h.manufacturer)+' '+esc(h.model))
+    + kv('Serial №', esc(h.serial)) + kv('SKU', esc(h.sku||'—')) + kv('Chassis', esc(h.chassis||'—'))
+    + kv('Motherboard', esc(h.motherboard)) + kv('Board version', esc(h.boardVersion||'—'))
+    + kv('BIOS', esc(h.biosVersion)+' ('+esc(String(h.biosDate||'').slice(0,10))+') · '+esc(h.biosManufacturer||''))
+    + kv('Domain / user', esc(h.domain)+' \\ '+esc(h.user))
+    + kv('Hypervisor present', h.hypervisor==null?'—':h.hypervisor?chip('yes','info'):chip('no',''))
+    + kv('OS', esc(h.osCaption)+' · build '+esc(h.osBuild)+' · '+esc(h.osArch))
+    + kv('OS installed', esc(String(h.installDate||'').slice(0,10)))
+    + kv('Last boot', esc(h.lastBoot))
+    + kv('Boot duration', s.bootDurationMs!=null?num(s.bootDurationMs/1000,1)+' s':'—')
+    + kv('Timezone', esc(h.timezone))
+    + kv('Locale / UI language', esc(loc.culture)+' / '+esc(loc.uiCulture)+' · '+esc((loc.userLanguages||[]).join(', ')));
+  $('hostStatic').innerHTML = x;
+  $('hostLine').textContent = [h.model, h.osCaption, 'build '+h.osBuild].filter(Boolean).join(' · ');
+}
+
+/* ---------------- Users ---------------- */
+function renderUsersStatic(){
+  const s = state.static; if(!s||!s.users) return;
+  const u = s.users;
+  let h = kv('Logged on', (u.loggedOn||[]).map(esc).join(', ') || '—');
+  const la = u.localAccounts||[];
+  if(la.length){
+    h += '<div class="subh">Local accounts</div><div class="tblwrap scroll220"><table class="tbl"><thead><tr><th>Account</th><th>Enabled</th><th>Full name</th></tr></thead><tbody>'
+      + la.map(a=>'<tr><td>'+esc(a.name)+'</td><td>'+boolChip(a.enabled)+'</td><td>'+esc(a.fullName||'')+'</td></tr>').join('')
+      + '</tbody></table></div>';
+  }
+  if((u.sessions||[]).length) h += '<div class="subh">Sessions (quser)</div><pre class="lines">'+esc(u.sessions.join('\n'))+'</pre>';
+  $('usersStatic').innerHTML = h;
+}
+
+/* ---------------- Startup & tasks ---------------- */
+function renderStartupStatic(){
+  const s = state.static; if(!s) return;
+  const st = s.startup||[], tk = s.tasks||{};
+  $('startupSub').textContent = st.length+' startup items · '+num(tk.total)+' scheduled tasks ('+num(tk.enabled)+' enabled)';
+  let h = '<div class="subh">Startup (Win32_StartupCommand)</div>';
+  if(st.length){
+    h += '<div class="tblwrap scroll300"><table class="tbl"><thead><tr><th>Name</th><th>Location</th><th>User</th><th>Command</th></tr></thead><tbody>'
+      + st.map(x=>'<tr><td><b>'+esc(x.name)+'</b></td><td class="mut small">'+esc(x.location||'')+'</td><td>'+esc(x.user||'')+'</td><td class="mut small" title="'+esc(x.command)+'">'+esc(x.command)+'</td></tr>').join('')
+      + '</tbody></table></div>';
+  } else h += '<div class="empty">No startup entries.</div>';
+  const up = tk.upcoming||[];
+  if(up.length){
+    h += '<div class="subh">Upcoming non-Microsoft scheduled tasks</div><div class="tblwrap scroll220"><table class="tbl"><thead><tr><th>Task</th><th>Next run</th><th>Path</th><th>Last result</th></tr></thead><tbody>'
+      + up.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.nextRun)+'</td><td class="mut small">'+esc(x.path)+'</td><td>'+(x.lastResult===0?chip('OK 0x0','ok'):chip('0x'+Number(x.lastResult).toString(16),'bad'))+'</td></tr>').join('')
+      + '</tbody></table></div>';
+  }
+  $('startupStatic').innerHTML = h;
+}
+
+/* ---------------- Software & runtimes ---------------- */
+function renderSoftwareStatic(){
+  const s = state.static; if(!s||!s.software) return;
+  const sw = s.software;
+  $('swSub').textContent = num(sw.installedCount)+' programs installed';
+  let h = '<div class="tblwrap scroll300"><table class="tbl"><thead><tr><th>Program</th><th>Version</th><th>Publisher</th><th>Installed</th><th class="num">Size</th></tr></thead><tbody>';
+  (sw.recent||[]).forEach(a=>{ h += '<tr><td>'+esc(a.name)+'</td><td>'+esc(a.version||'')+'</td><td class="mut">'+esc(a.publisher||'')+'</td><td>'+esc(a.installDate||'')+'</td><td class="num">'+(a.sizeMB==null?'—':num(a.sizeMB,0)+' MB')+'</td></tr>'; });
+  h += '</tbody></table></div><div class="note" style="margin-top:4px">Most recent installs shown; '+num(sw.installedCount)+' total in registry uninstall keys.</div>';
+  $('swStatic').innerHTML = h;
+}
+function renderRuntimesStatic(){
+  const s = state.static; if(!s) return;
+  const r = s.runtimes||[];
+  $('rtStatic').innerHTML = r.length ? r.map(x=>kv(esc(x.name), esc(x.version||'—')+'<div class="mut small" style="font-weight:400">'+esc(x.path)+'</div>')).join('') : '<div class="empty">None of node/npm/python/git/dotnet/pwsh/java/code found on PATH.</div>';
+}
+
+/* ---------------- Events ---------------- */
+function renderEventsStatic(){
+  const s = state.static; if(!s||!s.events) return;
+  const e = s.events;
+  $('evSub').textContent = 'last 24h counts';
+  let h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'
+    + chip('System errors 24h: '+num(e.systemErrors24h), e.systemErrors24h?'bad':'ok')
+    + chip('System warnings 24h: '+num(e.systemWarnings24h), e.systemWarnings24h?'warn':'ok')
+    + chip('Application errors 24h: '+num(e.appErrors24h), e.appErrors24h?'bad':'ok') + '</div>';
+  const rec = e.recentErrors||[];
+  h += rec.length ? rec.map(x=>'<div class="evt"><b>'+esc(x.id)+'</b> '+esc(x.provider)+' <span class="chip bad">'+esc(x.level)+'</span> <span class="mut">'+esc(x.time)+'</span><div class="em">'+esc(x.msg)+'</div></div>').join('')
+                   : '<div class="empty">No critical/error System events in the last 48h.</div>';
+  $('evStatic').innerHTML = h;
+}
+
+/* ---------------- Folders & misc ---------------- */
+function renderFoldersStatic(){
+  const s = state.static; if(!s) return;
+  const fs_ = s.folders||[];
+  const max = Math.max(...fs_.map(f=>f.sizeGB||0), 0.01);
+  let h = fs_.map(f=>'<div class="kv"><span class="k">'+esc(f.name)+' <span class="mut small">'+num(f.files)+' files</span></span><span class="v">'+gb(f.sizeGB)+'</span></div>'+bar((f.sizeGB||0)/max*100,'amber')+'<div style="height:4px"></div>').join('');
+  h += kv('Recycle Bin', s.recycleBinGB==null?'—':gb(s.recycleBinGB));
+  const temps = s.temps||[];
+  h += '<div class="subh">Thermal zones</div>' + (temps.length ? temps.map(t=>kv(esc(t.instance), num(t.tempC,1)+'°C'+(t.criticalC?' / critical '+num(t.criticalC,1)+'°C':''))).join('') : '<div class="empty">Not exposed by firmware on this machine (common on laptops).</div>');
+  const misc = s.misc||{};
+  h += '<div class="subh">Misc</div>'
+    + kv('hosts file entries', num(misc.hostsEntries)) + kv('Installed fonts', num(misc.fontsInstalled))
+    + kv('Default browser (ProgId)', esc(s.defaultBrowserProgId||'—'))
+    + kv('PowerShell (collector)', esc(misc.psVersion));
+  if((s.ntp||[]).length) h += '<div class="subh">Time sync (w32tm)</div><pre class="lines">'+esc(s.ntp.join('\n'))+'</pre>';
+  $('foldStatic').innerHTML = h;
+  $('foldSub').textContent = misc.userProfile || '';
+}
+
+/* ---------------- Devices ---------------- */
+function renderDevicesStatic(){
+  const s = state.static; if(!s) return;
+  $('usbStatic').innerHTML = (s.usb||[]).length ? s.usb.map(x=>kv(esc(x.name), chip(x.status||'', x.status==='OK'?'ok':'warn'))).join('') : '<div class="empty">No USB-class devices reported.</div>';
+  $('btStatic').innerHTML = (s.bluetooth||[]).length ? s.bluetooth.map(x=>'<div>'+chip(x)+'</div>').join('') : '<div class="empty">No Bluetooth devices reported.</div>';
+  const pr = s.printers||[];
+  $('prnStatic').innerHTML = pr.length ? '<div class="tblwrap scroll220"><table class="tbl"><thead><tr><th>Printer</th><th>Driver / port</th></tr></thead><tbody>'
+    + pr.map(p=>'<tr><td>'+(p.default?'★ ':'')+esc(p.name)+'</td><td class="mut small">'+esc(p.driver||'')+'<br>'+esc(p.port||'')+(p.shared?' · shared':'')+'</td></tr>').join('')
+    + '</tbody></table></div>' : '<div class="empty">No printers.</div>';
+  $('devSub').textContent = (s.usb||[]).length+' USB · '+(s.bluetooth||[]).length+' BT · '+pr.length+' printers';
+}
+
+/* ---------------- Environment ---------------- */
+function renderEnvStatic(){
+  const s = state.static; if(!s||!s.environment) return;
+  const e = s.environment, vars = e.vars||{};
+  const keys = Object.keys(vars);
+  $('envSub').textContent = keys.length+' variables · '+(e.pathEntries||[]).length+' PATH entries';
+  let h = '<div class="envcols">' + keys.map(k=>kv(esc(k), '<span style="font-weight:400;word-break:break-all">'+esc(vars[k])+'</span>')).join('') + '</div>';
+  h += '<div class="subh">PATH (in order)</div><pre class="lines">' + (e.pathEntries||[]).map((p,i)=>esc((i+1)+'. '+p)).join('\n') + '</pre>';
+  $('envStatic').innerHTML = h;
+}
+
+/* ---------------- Browser card (always live JS) ---------------- */
+async function renderBrowser(){
+  const nv = navigator, sc = screen;
+  let gpu = '—', gpuVen = '';
+  try {
+    const cv = document.createElement('canvas');
+    const gl = cv.getContext('webgl2') || cv.getContext('webgl');
+    if(gl){ const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      if(ext){ gpu = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL); gpuVen = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL); } }
+  } catch(e){}
+  let batTxt = '—';
+  try { if(nv.getBattery){ const b = await nv.getBattery(); batTxt = Math.round(b.level*100)+'% · '+(b.charging?'charging':'discharging'); } } catch(e){ batTxt='unavailable'; }
+  let storeTxt = '—';
+  try { if(nv.storage && nv.storage.estimate){ const e2 = await nv.storage.estimate(); storeTxt = mb(e2.usage/1048576)+' used of '+mb(e2.quota/1048576)+' quota'; } } catch(e){}
+  let navTxt = '—';
+  try { const n = performance.getEntriesByType('navigation')[0]; if(n) navTxt = 'load '+num(n.duration,0)+'ms · DOMContentLoaded '+num(n.domContentLoadedEventEnd,0)+'ms'; } catch(e){}
+  let heapTxt = '—';
+  if(performance.memory) heapTxt = mb(performance.memory.usedJSHeapSize/1048576)+' used / '+mb(performance.memory.jsHeapSizeLimit/1048576)+' limit';
+  const conn = nv.connection||{};
+  const rows = [
+    ['User agent', esc(nv.userAgent)], ['Platform', esc(nv.platform)],
+    ['Logical cores (JS)', num(nv.hardwareConcurrency)], ['Device memory', nv.deviceMemory?('≈ '+nv.deviceMemory+' GB'):'—'],
+    ['GPU (WebGL)', esc(gpu)+(gpuVen?' <span class="mut">'+esc(gpuVen)+'</span>':'')],
+    ['Screen', sc.width+'×'+sc.height+' · avail '+sc.availWidth+'×'+sc.availHeight+' · '+sc.colorDepth+'-bit · DPR '+(window.devicePixelRatio||1)],
+    ['Viewport', '<span id="vpVal">'+innerWidth+'×'+innerHeight+'</span>'],
+    ['Touch points', num(nv.maxTouchPoints)], ['Online', nv.onLine?chip('yes','ok'):chip('no','bad')],
+    ['Network (JS)', conn.effectiveType? (esc(conn.effectiveType)+' · ↓~'+num(conn.downlink,1)+' Mb/s · RTT '+num(conn.rtt)+'ms'+(conn.saveData?' · data-saver':'')) : '—'],
+    ['Battery (JS)', esc(batTxt)], ['Storage estimate', esc(storeTxt)],
+    ['JS heap', esc(heapTxt)], ['Page load', esc(navTxt)],
+    ['Languages', (nv.languages||[]).map(esc).join(', ') || esc(nv.language)],
+    ['Timezone offset', 'UTC'+(-(new Date().getTimezoneOffset())/60>=0?'+':'')+(-(new Date().getTimezoneOffset())/60)+'h'],
+    ['Cookies enabled', nv.cookieEnabled?'yes':'no'], ['WebDriver (automation)', String(!!nv.webdriver)],
+    ['Frame rate', '<span id="fpsVal">measuring…</span>']
+  ];
+  $('browserStatic').innerHTML = '<div class="inner3">' + [0,1,2].map(col=>{
+    const slice = rows.filter((_,i)=>i%3===col);
+    return '<div>' + slice.map(r=>kv(r[0], r[1])).join('') + '</div>';
+  }).join('') + '</div>';
+  addEventListener('resize', ()=>{ const el=$('vpVal'); if(el) el.textContent = innerWidth+'×'+innerHeight; });
+  // FPS meter
+  let frames=0, lastReset=performance.now();
+  (function loop(t){ frames++; if(t-lastReset>=1000){ const el=$('fpsVal'); if(el) el.textContent = frames+' fps'; frames=0; lastReset=t; } requestAnimationFrame(loop); })(lastReset);
+}
+
+/* ---------------- render orchestration ---------------- */
+function setBadge(mode, txt){
+  const b = $('liveBadge');
+  b.className = 'badge ' + (mode==='live'?'live':mode==='conn'?'conn':'snap');
+  $('liveBadgeTxt').textContent = txt;
+}
+function renderDynamic(){
+  renderKpis(); renderCpuDyn(); renderMemDyn(); renderDiskPerf();
+  renderGpuDyn(); renderNetDyn(); renderBattDyn(); renderProcesses();
+  const d = state.dynamic;
+  $('procSub').textContent = d.capturedAt || '';
+  $('footTimes').textContent = [state.dynamic&&('live data '+state.dynamic.capturedAt), state.static&&('hardware inventory '+state.static.capturedAt)].filter(Boolean).join(' · ');
+}
+function renderStatic(){
+  renderKpis(); renderCpuStatic(); renderMemStatic(); renderDiskStatic(); renderGpuStatic(); renderNetStatic();
+  renderSvcStatic(); renderBattStatic(); renderSecStatic(); renderHostStatic(); renderUsersStatic();
+  renderStartupStatic(); renderSoftwareStatic(); renderRuntimesStatic(); renderEventsStatic();
+  renderFoldersStatic(); renderDevicesStatic(); renderEnvStatic();
+  renderCpuDyn(); renderMemDyn(); renderBattDyn();
+}
+
+/* ---------------- data loading ---------------- */
+async function fetchJson(url, timeoutMs){
+  const ctl = new AbortController();
+  const t = setTimeout(()=>ctl.abort(), timeoutMs);
+  try { const r = await fetch(url, {signal:ctl.signal, cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+async function fetchDynamic(force){
+  const d = await fetchJson(API+'/dynamic'+(force?'?force=1':''), 20000);
+  state.dynamic = d; state.live = true;
+  $('snapBanner').classList.remove('show');
+  setBadge('live', 'LIVE · updating');
+  pushHist(); renderDynamic();
+  return d;
+}
+async function fetchStatic(force){
+  const s = await fetchJson(API+'/static'+(force?'?force=1':''), 90000);
+  state.static = s; renderStatic(); renderDynamic();
+  return s;
+}
+let polling = false, staticRequested = false;
+async function pollLoop(){
+  if(polling) return; polling = true;
+  try {
+    await fetchDynamic(false);
+    if(!staticRequested){ staticRequested = true; fetchStatic(false).catch(()=>{ staticRequested = false; }); }
+  } catch(e){
+    if(state.live) setBadge('conn','collector lost — retrying');
+    else if(SNAPSHOT) setBadge('snap','SNAPSHOT');
+    else setBadge('conn','waiting for collector…');
+    $('snapBanner').classList.add('show');
+  }
+  finally { polling = false; }
+}
+$('refreshBtn').addEventListener('click', async ()=>{
+  $('refreshBtn').disabled = true;
+  try { await fetchDynamic(true); } catch(e){ setBadge('conn','collector unreachable'); $('snapBanner').classList.add('show'); }
+  finally { $('refreshBtn').disabled = false; }
+});
+$('hwBtn').addEventListener('click', async ()=>{
+  $('hwBtn').disabled = true; $('hwBtn').textContent = '⟳ Collecting HW…';
+  try { await fetchStatic(true); } catch(e){ }
+  finally { $('hwBtn').disabled = false; $('hwBtn').textContent = '⟳ Hardware'; }
+});
+$('retryBtn').addEventListener('click', ()=>initLive());
+
+async function initLive(){ await pollLoop(); }
+
+/* ---------------- nav highlighting ---------------- */
+const obs = new IntersectionObserver(entries=>{
+  entries.forEach(en=>{
+    if(en.isIntersecting){
+      document.querySelectorAll('#pills a').forEach(a=>a.classList.toggle('active', a.getAttribute('href')==='#'+en.target.id));
+    }
+  });
+},{rootMargin:'-40% 0px -55% 0px'});
+document.querySelectorAll('.card[id], .kpis').forEach(el=>obs.observe(el));
+
+/* ---------------- boot ---------------- */
+(async function boot(){
+  renderBrowser();
+  tickClock();
+  if(SNAPSHOT && (SNAPSHOT.static || SNAPSHOT.dynamic)){
+    state.static = SNAPSHOT.static || null;
+    state.dynamic = SNAPSHOT.dynamic || null;
+    if(SNAPSHOT.dynamic) state.baseUptime = SNAPSHOT.dynamic.uptimeSec, state.baseAt = Date.now();
+    renderStatic(); renderDynamic();
+    setBadge('snap','SNAPSHOT');
+    $('snapBanner').classList.add('show');
+    $('snapWhen').textContent = 'captured ' + ((SNAPSHOT.dynamic&&SNAPSHOT.dynamic.capturedAt)||(SNAPSHOT.static&&SNAPSHOT.static.capturedAt)||'') + ' on this machine';
+  }
+  setInterval(pollLoop, 5000); // auto-connect/reconnect when the collector appears
+  initLive();
+})();
+</script>
+</body>
+</html>
